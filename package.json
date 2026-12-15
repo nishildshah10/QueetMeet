@@ -3,32 +3,41 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "npm run health && next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "prisma:generate": "prisma generate",
+    "setup-db": "node backend/scripts/setup-db.js",
+    "list-users": "node backend/scripts/list_users.js",
+    "get-users": "node backend/scripts/get_users.js",
+    "health": "node backend/scripts/db_health_check.js",
+    "db:health": "npm run health",
+    "db:setup": "npm run setup-db"
   },
   "dependencies": {
-    "@prisma/client": "^7.4.0",
+    "@prisma/client": "^5.22.0",
     "@types/nodemailer": "^7.0.9",
     "@types/uuid": "^10.0.0",
-    "better-sqlite3": "^12.6.2",
+    "better-sqlite3": "^12.9.0",
     "date-fns": "^4.1.0",
-    "dotenv": "^17.2.4",
+    "dotenv": "^17.4.2",
     "next": "16.1.6",
-    "nodemailer": "^8.0.1",
-    "prisma": "^7.4.0",
+    "nodemailer": "^8.0.7",
+    "prisma": "^5.22.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "twilio": "^5.12.1",
-    "uuid": "^13.0.0"
+    "recharts": "^3.7.0",
+    "twilio": "^6.0.1",
+    "uuid": "^14.0.0"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
-    "typescript": "^5"
+    "typescript": "^5.9.3"
   }
 }

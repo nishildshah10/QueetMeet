@@ -7,14 +7,14 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = "file:../backend/database/appointments.db"
+  url      = env("DATABASE_URL")
 }
 
 model Appointment {
   id                Int      @id @default(autoincrement())
   name              String
   email             String
-  mobile            String
+  mobile            String?
   reason            String?
   date              String   // Format: YYYY-MM-DD
   time              String   // Format: HH:mm
@@ -22,7 +22,7 @@ model Appointment {
   status            String   @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
   cancellation_token String? 
   deleted           Int      @default(0) // 0 = Active, 1 = Deleted
-  createdAt         DateTime @default(now())
+  createdAt         String   @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at")
   
   @@map("appointments")
 }
@@ -33,7 +33,7 @@ model User {
   email     String   @unique
   password  String   // Simple hashed or plain for demo (will use basic hashing)
   role      String   @default("USER") // USER or ADMIN
-  createdAt DateTime @default(now())
+  createdAt String   @default(dbgenerated("CURRENT_TIMESTAMP"))
 
   @@map("User")
 }

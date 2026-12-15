@@ -1,7 +1,7 @@
 
 import { NextResponse } from 'next/server';
-import prisma from '@/lib/prisma';
-import { sendCancellationEmail } from '@/backend/services/email';
+import prisma from '@backend/lib/prisma';
+import { sendCancellationEmail } from '@backend/services/email';
 
 export async function POST(request: Request) {
     const { searchParams } = new URL(request.url);

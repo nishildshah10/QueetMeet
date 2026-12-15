@@ -102,3 +102,19 @@ export async function sendAdminNotificationEmail(adminEmail: string, applicantNa
   return sendMail(adminEmail, "New Appointment Request 🔔", html);
 }
 
+export async function sendPasswordResetOtpEmail(to: string, name: string, otp: string) {
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+      <h2 style="margin-top: 0; color: #0f172a;">Password Reset OTP</h2>
+      <p>Hello <strong>${name}</strong>,</p>
+      <p>We received a request to reset your account password. Use the OTP below to continue:</p>
+      <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; text-align: center; padding: 16px; margin: 20px 0; background: #f1f5f9; border-radius: 8px; color: #4f46e5;">
+        ${otp}
+      </div>
+      <p>This OTP is valid for <strong>10 minutes</strong>. If you did not request a password reset, you can safely ignore this email.</p>
+    </div>
+  `;
+  return sendMail(to, "Your Password Reset OTP 🔐", html);
+}
+
+

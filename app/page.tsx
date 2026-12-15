@@ -12,6 +12,18 @@ export default function Home() {
     const [isLogin, setIsLogin] = useState(true);
     const [authFormData, setAuthFormData] = useState({ name: '', email: '', password: '' });
     const [authLoading, setAuthLoading] = useState(false);
+    const [authSuccess, setAuthSuccess] = useState('');
+
+    // Forgot Password State
+    const [isForgotPassword, setIsForgotPassword] = useState(false);
+    const [forgotStep, setForgotStep] = useState<'email' | 'otp' | 'reset'>('email');
+    const [forgotEmail, setForgotEmail] = useState('');
+    const [forgotOtp, setForgotOtp] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [forgotLoading, setForgotLoading] = useState(false);
+    const [forgotError, setForgotError] = useState('');
+    const [forgotSuccess, setForgotSuccess] = useState('');
 
 
     // Booking State
@@ -77,6 +89,7 @@ export default function Home() {
     const handleAuthSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setAuthLoading(true);
+        setAuthSuccess('');
 
         const endpoint = isLogin ? '/api/login' : '/api/register';
 
@@ -126,6 +139,128 @@ export default function Home() {
         await fetch('/api/logout', { method: 'POST' });
         setUser(null);
         window.location.reload(); // Cleanest way to reset everything
+    };
+
+    // --- FORGOT PASSWORD HANDLERS ---
+    const openForgotPassword = () => {
+        setIsForgotPassword(true);
+        setForgotStep('email');
+        setForgotEmail(authFormData.email.includes('@') ? authFormData.email.trim() : '');
+        setForgotOtp('');
+        setNewPassword('');
+        setConfirmPassword('');
+        setForgotError('');
+        setForgotSuccess('');
+        setAuthSuccess('');
+    };
+
+    const closeForgotPassword = () => {
+        setIsForgotPassword(false);
+        setForgotStep('email');
+        setForgotError('');
+        setForgotSuccess('');
+    };
+
+    const requestOtp = async () => {
+        setForgotLoading(true);
+        setForgotError('');
+        setForgotSuccess('');
+
+        try {
+            const res = await fetch('/api/forgot-password/send-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: forgotEmail }),
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                if (data.email) setForgotEmail(data.email);
+                setForgotStep('otp');
+                setForgotSuccess(data.message || 'OTP sent to your registered Gmail.');
+            } else {
+                setForgotError(data.error || 'Failed to send OTP.');
+            }
+        } catch (err) {
+            setForgotError('Something went wrong while sending OTP.');
+        } finally {
+            setForgotLoading(false);
+        }
+    };
+
+    const handleSendOtp = async (e: React.FormEvent) => {
+        e.preventDefault();
+        await requestOtp();
+    };
+
+    const handleVerifyOtp = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setForgotLoading(true);
+        setForgotError('');
+        setForgotSuccess('');
+
+        try {
+            const res = await fetch('/api/forgot-password/verify-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: forgotEmail, otp: forgotOtp }),
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                setForgotStep('reset');
+                setForgotSuccess('OTP verified. Please enter your new password.');
+            } else {
+                setForgotError(data.error || 'Invalid OTP.');
+            }
+        } catch (err) {
+            setForgotError('Something went wrong while verifying OTP.');
+        } finally {
+            setForgotLoading(false);
+        }
+    };
+
+    const handleResetPassword = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setForgotError('');
+        setForgotSuccess('');
+
+        if (newPassword.length < 4) {
+            setForgotError('Password must be at least 4 characters long.');
+            return;
+        }
+
+        if (newPassword !== confirmPassword) {
+            setForgotError('Passwords do not match.');
+            return;
+        }
+
+        setForgotLoading(true);
+        try {
+            const res = await fetch('/api/forgot-password/reset-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: forgotEmail, otp: forgotOtp, newPassword }),
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                setAuthFormData({ name: '', email: forgotEmail, password: '' });
+                setIsForgotPassword(false);
+                setIsLogin(true);
+                setForgotStep('email');
+                setForgotOtp('');
+                setNewPassword('');
+                setConfirmPassword('');
+                setAuthSuccess('Password changed successfully! Sign in with your new password.');
+            } else {
+                setForgotError(data.error || 'Failed to reset password.');
+            }
+        } catch (err) {
+            setForgotError('Something went wrong while resetting password.');
+        } finally {
+            setForgotLoading(false);
+        }
     };
 
 
@@ -243,6 +378,186 @@ export default function Home() {
     // --- RENDER ---
 
     if (!user) {
+        if (isForgotPassword) {
+            const stepSubtitle =
+                forgotStep === 'email'
+                    ? 'Enter your registered email to receive an OTP'
+                    : forgotStep === 'otp'
+                        ? `Enter the 6-digit OTP sent to ${forgotEmail}`
+                        : 'Enter a new password for your account';
+
+            return (
+                <div className="card" style={{ maxWidth: '400px', margin: 'auto' }}>
+                    <h1>Reset Password</h1>
+                    <p style={{ textAlign: 'center', marginBottom: '1.5rem', color: 'var(--text-secondary)' }}>
+                        {stepSubtitle}
+                    </p>
+
+                    <div style={{ display: 'flex', gap: '6px', marginBottom: '1.5rem' }}>
+                        {(['email', 'otp', 'reset'] as const).map((step, idx) => {
+                            const active = forgotStep === step;
+                            const completed =
+                                (step === 'email' && forgotStep !== 'email') ||
+                                (step === 'otp' && forgotStep === 'reset');
+                            return (
+                                <div
+                                    key={step}
+                                    style={{
+                                        flex: 1,
+                                        textAlign: 'center',
+                                        padding: '6px 8px',
+                                        borderRadius: '8px',
+                                        fontSize: '0.75rem',
+                                        fontWeight: active ? '600' : '500',
+                                        background: active
+                                            ? 'var(--bg-secondary)'
+                                            : completed
+                                                ? 'rgba(34, 197, 94, 0.15)'
+                                                : 'rgba(255,255,255,0.04)',
+                                        color: active ? '#fff' : completed ? '#4ade80' : 'var(--text-secondary)',
+                                        border: active ? '1px solid rgba(129, 140, 248, 0.5)' : '1px solid transparent',
+                                    }}
+                                >
+                                    {idx + 1}. {step === 'email' ? 'Email' : step === 'otp' ? 'OTP' : 'New Password'}
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {forgotError && (
+                        <div style={{
+                            marginBottom: '1rem',
+                            padding: '0.75rem 1rem',
+                            borderRadius: '10px',
+                            background: 'rgba(239, 68, 68, 0.15)',
+                            border: '1px solid rgba(239, 68, 68, 0.35)',
+                            color: '#fca5a5',
+                            fontSize: '0.875rem',
+                        }}>
+                            {forgotError}
+                        </div>
+                    )}
+
+                    {forgotSuccess && (
+                        <div style={{
+                            marginBottom: '1rem',
+                            padding: '0.75rem 1rem',
+                            borderRadius: '10px',
+                            background: 'rgba(34, 197, 94, 0.15)',
+                            border: '1px solid rgba(34, 197, 94, 0.35)',
+                            color: '#86efac',
+                            fontSize: '0.875rem',
+                        }}>
+                            {forgotSuccess}
+                        </div>
+                    )}
+
+                    {forgotStep === 'email' && (
+                        <form onSubmit={handleSendOtp}>
+                            <div className="input-group">
+                                <label>Registered Email</label>
+                                <input
+                                    type="email"
+                                    required
+                                    value={forgotEmail}
+                                    onChange={(e) => setForgotEmail(e.target.value)}
+                                    placeholder="name@gmail.com"
+                                />
+                            </div>
+                            <button type="submit" className="btn-primary" disabled={forgotLoading}>
+                                {forgotLoading ? 'Sending OTP...' : 'Send OTP'}
+                            </button>
+                        </form>
+                    )}
+
+                    {forgotStep === 'otp' && (
+                        <form onSubmit={handleVerifyOtp}>
+                            <div className="input-group">
+                                <label>6-Digit OTP</label>
+                                <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={6}
+                                    required
+                                    value={forgotOtp}
+                                    onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, ''))}
+                                    placeholder="Enter 6-digit OTP"
+                                    style={{ letterSpacing: '0.3em', textAlign: 'center', fontWeight: '600' }}
+                                />
+                            </div>
+                            <button type="submit" className="btn-primary" disabled={forgotLoading}>
+                                {forgotLoading ? 'Verifying...' : 'Verify OTP'}
+                            </button>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.9rem' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setForgotStep('email');
+                                        setForgotError('');
+                                        setForgotSuccess('');
+                                    }}
+                                    style={{ background: 'transparent', color: 'var(--text-secondary)', fontSize: '0.85rem' }}
+                                >
+                                    Change email
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={forgotLoading}
+                                    onClick={requestOtp}
+                                    style={{ background: 'transparent', color: '#a5b4fc', fontSize: '0.85rem', fontWeight: '500' }}
+                                >
+                                    Resend OTP
+                                </button>
+                            </div>
+                        </form>
+                    )}
+
+                    {forgotStep === 'reset' && (
+                        <form onSubmit={handleResetPassword}>
+                            <div className="input-group">
+                                <label>New Password</label>
+                                <input
+                                    type="password"
+                                    required
+                                    value={newPassword}
+                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    placeholder="••••••••"
+                                />
+                            </div>
+                            <div className="input-group">
+                                <label>Confirm Password</label>
+                                <input
+                                    type="password"
+                                    required
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    placeholder="••••••••"
+                                />
+                            </div>
+                            <button type="submit" className="btn-primary" disabled={forgotLoading}>
+                                {forgotLoading ? 'Updating...' : 'Change Password'}
+                            </button>
+                        </form>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={closeForgotPassword}
+                        style={{
+                            width: '100%',
+                            marginTop: '1.25rem',
+                            background: 'transparent',
+                            color: 'var(--text-secondary)',
+                            fontSize: '0.9rem',
+                            padding: '0.5rem',
+                        }}
+                    >
+                        ← Back to Sign In
+                    </button>
+                </div>
+            );
+        }
+
         // SHOW LOGIN/REGISTER UI
         return (
             <div className="card" style={{ maxWidth: '400px', margin: 'auto' }}>
@@ -251,9 +566,23 @@ export default function Home() {
                     {isLogin ? 'Sign in to access your dashboard' : 'Join us to book your appointments'}
                 </p>
 
+                {authSuccess && (
+                    <div style={{
+                        marginBottom: '1.25rem',
+                        padding: '0.75rem 1rem',
+                        borderRadius: '10px',
+                        background: 'rgba(34, 197, 94, 0.15)',
+                        border: '1px solid rgba(34, 197, 94, 0.35)',
+                        color: '#86efac',
+                        fontSize: '0.875rem',
+                    }}>
+                        {authSuccess}
+                    </div>
+                )}
+
                 <div style={{ display: 'flex', background: 'rgba(255,255,255,0.05)', padding: '5px', borderRadius: '12px', marginBottom: '2rem' }}>
                     <button
-                        onClick={() => setIsLogin(true)}
+                        onClick={() => { setIsLogin(true); setAuthSuccess(''); }}
                         style={{
                             flex: 1,
                             padding: '10px',
@@ -266,7 +595,7 @@ export default function Home() {
                         Sign In
                     </button>
                     <button
-                        onClick={() => setIsLogin(false)}
+                        onClick={() => { setIsLogin(false); setAuthSuccess(''); }}
                         style={{
                             flex: 1,
                             padding: '10px',
@@ -295,13 +624,13 @@ export default function Home() {
                     )}
 
                     <div className="input-group">
-                        <label>Email Address</label>
+                        <label>{isLogin ? 'Email or User ID' : 'Email Address'}</label>
                         <input
-                            type="email"
+                            type={isLogin ? 'text' : 'email'}
                             required
                             value={authFormData.email}
                             onChange={(e) => setAuthFormData({ ...authFormData, email: e.target.value })}
-                            placeholder="name@example.com"
+                            placeholder={isLogin ? 'name@example.com or 123' : 'name@example.com'}
                         />
                     </div>
 
@@ -315,6 +644,24 @@ export default function Home() {
                             placeholder="••••••••"
                         />
                     </div>
+
+                    {isLogin && (
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-0.75rem', marginBottom: '0.75rem' }}>
+                            <button
+                                type="button"
+                                onClick={openForgotPassword}
+                                style={{
+                                    background: 'transparent',
+                                    color: '#a5b4fc',
+                                    fontSize: '0.875rem',
+                                    fontWeight: '500',
+                                    padding: '0.25rem 0',
+                                }}
+                            >
+                                Forgot Password?
+                            </button>
+                        </div>
+                    )}
 
                     <button type="submit" className="btn-primary" disabled={authLoading}>
                         {authLoading ? 'Please wait...' : (isLogin ? 'Sign In' : 'Create Account')}

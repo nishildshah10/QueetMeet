@@ -1,9 +1,9 @@
 
 import { NextResponse } from 'next/server';
-import prisma from '@/lib/prisma';
+import prisma from '@backend/lib/prisma';
 import { cookies } from 'next/headers';
-import { sendApprovalEmail, sendRequestReceivedEmail, sendCancellationEmail, sendRejectionEmail, sendAdminNotificationEmail } from '@/backend/services/email';
-import { sendSMS } from '@/backend/services/sms';
+import { sendApprovalEmail, sendRequestReceivedEmail, sendCancellationEmail, sendRejectionEmail, sendAdminNotificationEmail } from '@backend/services/email';
+import { sendSMS } from '@backend/services/sms';
 import { v4 as uuidv4 } from 'uuid';
 
 export async function GET(request: Request) {
